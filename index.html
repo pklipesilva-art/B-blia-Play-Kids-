@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bíblia Game PRO</title>
+
+<style>
+body {
+  margin:0;
+  font-family: Arial;
+  background: linear-gradient(180deg,#4f46e5,#22c55e);
+  color:white;
+  text-align:center;
+}
+
+.top {
+  display:flex;
+  justify-content:space-between;
+  padding:10px;
+  font-size:18px;
+}
+
+.mapa {
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+}
+
+.fase {
+  width:70px;
+  height:70px;
+  border-radius:50%;
+  margin:15px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  cursor:pointer;
+}
+
+.liberado { background:#22c55e; }
+.bloqueado { background:#555; }
+.concluido { background:#facc15; }
+
+.linha {
+  width:5px;
+  height:40px;
+  background:white;
+}
+
+.card {
+  margin:15px;
+  padding:20px;
+  border-radius:20px;
+  background: rgba(255,255,255,0.15);
+}
+
+button {
+  width:100%;
+  padding:12px;
+  margin-top:10px;
+  border:none;
+  border-radius:10px;
+  background:white;
+  color:black;
+}
+
+.correto { background:#22c55e !important; }
+.errado { background:#ef4444 !important; }
+
+/* CTA */
+.cta {
+  margin-top:20px;
+}
+
+.btn-apoio {
+  display:block;
+  text-align:center;
+  padding:14px;
+  margin-top:10px;
+  border-radius:15px;
+  font-size:16px;
+  font-weight:bold;
+  color:white;
+  text-decoration:none;
+  background: linear-gradient(135deg,#f97316,#ef4444);
+  box-shadow:0 8px 20px rgba(0,0,0,0.3);
+  transition:0.3s;
+}
+
+.btn-apoio:hover {
+  transform: scale(1.05);
+}
+</style>
+</head>
+
+<body>
+
+<div class="top">
+  <div>❤️ <span id="vidas">5</span></div>
+  <div>⭐ <span id="xp">0</span></div>
+</div>
+
+<h2>📖 Jornada de Mateus</h2>
+
+<div id="mapa" class="mapa"></div>
+<div id="quiz" class="card" style="display:none;"></div>
+
+<script>
+
+let progresso = parseInt(localStorage.getItem("fase")) || 0;
+let vidas = parseInt(localStorage.getItem("vidas")) || 5;
+let xp = parseInt(localStorage.getItem("xp")) || 0;
+
+let faseAtual = 0;
+
+/* QUIZ */
+const quizMateus = [
+{p:"Quem nasceu no início de Mateus?", o:["Jesus","Pedro","João"], r:0},
+{p:"Quem visitou Jesus quando bebê?", o:["Reis magos","Soldados","Pastores"], r:0},
+{p:"Quem preparou o caminho de Jesus?", o:["João Batista","Moisés","Davi"], r:0},
+{p:"O que Jesus venceu no deserto?", o:["Tentação","Guerra","Doença"], r:0},
+{p:"O que Jesus ensina no capítulo 5?", o:["Amor e bondade","Guerra","Riqueza"], r:0},
+{p:"Devemos confiar em quem?", o:["Deus","Dinheiro","Sorte"], r:0},
+{p:"Jesus fez o que com os doentes?", o:["Curou","Ignorou","Mandou embora"], r:0},
+{p:"O que Jesus enviou os discípulos para fazer?", o:["Ajudar pessoas","Brigar","Construir casas"], r:0},
+{p:"Jesus ensinava com?", o:["Parábolas","Músicas","Cartas"], r:0},
+{p:"O que Pedro fez na água?", o:["Andou","Afundou direto","Correu"], r:0}
+];
+
+/* MAPA */
+function carregarMapa(){
+  let div = document.getElementById("mapa");
+  div.innerHTML = "";
+
+  quizMateus.forEach((_,i)=>{
+    let status = "bloqueado";
+    if(i < progresso) status="concluido";
+    if(i === progresso) status="liberado";
+
+    div.innerHTML += `
+      <div class="fase ${status}" onclick="abrirFase(${i})">${i+1}</div>
+      ${i < quizMateus.length-1 ? '<div class="linha"></div>' : ''}
+    `;
+  });
+
+  // CTA NO MAPA
+  div.innerHTML += `
+    <div class="cta">
+      <p>✨ Ajude mais crianças a aprenderem a Bíblia!</p>
+      <a href="https://mpago.la/2REnget" target="_blank" class="btn-apoio">
+        💖 Apoiar o projeto
+      </a>
+    </div>
+  `;
+
+  atualizarHUD();
+}
+
+/* ABRIR FASE */
+function abrirFase(i){
+  if(i > progresso) return;
+
+  faseAtual = i;
+
+  document.getElementById("mapa").style.display="none";
+  document.getElementById("quiz").style.display="block";
+
+  mostrarPergunta();
+}
+
+/* QUIZ */
+function mostrarPergunta(){
+  let q = quizMateus[faseAtual];
+
+  let html = `<h2>${q.p}</h2>`;
+
+  q.o.forEach((op,i)=>{
+    html += `<button onclick="responder(${i}, this)">${op}</button>`;
+  });
+
+  html += `<button onclick="voltar()">Voltar</button>`;
+
+  document.getElementById("quiz").innerHTML = html;
+}
+
+/* RESPONDER */
+function responder(i,btn){
+  let q = quizMateus[faseAtual];
+
+  if(i === q.r){
+    btn.classList.add("correto");
+    xp += 10;
+
+    setTimeout(()=>{
+      completar();
+    },500);
+
+  } else {
+    btn.classList.add("errado");
+    vidas--;
+
+    if(vidas <= 0){
+      document.getElementById("quiz").innerHTML = `
+        <h2>💔 Acabaram as vidas!</h2>
+        <p>Você pode ajudar esse projeto a continuar 🙏</p>
+
+        <a href="https://mpago.la/2REnget" target="_blank" class="btn-apoio">
+          💖 Apoiar e continuar
+        </a>
+
+        <button onclick="reiniciar()">Tentar novamente</button>
+      `;
+      return;
+    }
+  }
+
+  salvar();
+  atualizarHUD();
+}
+
+/* COMPLETAR */
+function completar(){
+  if(faseAtual === progresso){
+    progresso++;
+  }
+
+  document.getElementById("quiz").innerHTML = `
+    <h2>🎉 Muito bem!</h2>
+    <p>Você está aprendendo e crescendo 🙌</p>
+
+    <div class="cta">
+      <p>💛 Seu apoio ajuda outras crianças a aprenderem também</p>
+      <a href="https://mpago.la/2REnget" target="_blank" class="btn-apoio">
+        💖 Quero apoiar esse projeto
+      </a>
+    </div>
+
+    <button onclick="voltar()">Continuar</button>
+  `;
+
+  salvar();
+}
+
+/* VOLTAR */
+function voltar(){
+  document.getElementById("quiz").style.display="none";
+  document.getElementById("mapa").style.display="flex";
+  carregarMapa();
+}
+
+/* REINICIAR */
+function reiniciar(){
+  vidas = 5;
+  progresso = 0;
+  salvar();
+  voltar();
+}
+
+/* SALVAR */
+function salvar(){
+  localStorage.setItem("fase", progresso);
+  localStorage.setItem("vidas", vidas);
+  localStorage.setItem("xp", xp);
+}
+
+/* HUD */
+function atualizarHUD(){
+  document.getElementById("vidas").innerText = vidas;
+  document.getElementById("xp").innerText = xp;
+}
+
+/* START */
+carregarMapa();
+
+</script>
+
+</body>
+</html>
